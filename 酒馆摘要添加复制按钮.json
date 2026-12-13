@@ -1,0 +1,65 @@
+// 监听酒馆消息列表的变化
+const observer = new MutationObserver((mutations) => {
+    mutations.forEach(mutation => {
+        mutation.addedNodes.forEach(node => {
+            if (node.nodeType === 1) {
+                // 寻找所有新生成的 <summary> 标签
+                const summaries = node.querySelectorAll('summary');
+                summaries.forEach(attachCopyButton);
+            }
+        });
+    });
+});
+
+observer.observe(document.body, { childList: true, subtree: true });
+
+// 在 summary 旁边加上复制按钮
+function attachCopyButton(summaryNode) {
+    // 防止重复添加
+    if (summaryNode.querySelector('.my-copy-btn')) return;
+
+    const btn = document.createElement('button');
+    btn.className = 'my-copy-btn';
+    btn.innerHTML = '📋 复制';
+    // 内联样式，保证在手机上点着方便，不破坏原本排版
+    btn.style.cssText = 'margin-left: 10px; font-size: 12px; padding: 2px 8px; cursor: pointer; background: #333; color: #fff; border: none; border-radius: 4px; vertical-align: middle;';
+
+    btn.onclick = (e) => {
+        // 阻止点击按钮时触发 summary 的折叠/展开
+        e.stopPropagation();
+        e.preventDefault();
+        
+        let textToCopy = '';
+        // 尝试获取 <details> 里的内容（排除掉标题和按钮）
+        const detailsNode = summaryNode.closest('details');
+        if (detailsNode) {
+            const clone = detailsNode.cloneNode(true);
+            // 删掉克隆体里的标题和按钮，只留正文
+            clone.querySelector('summary')?.remove();
+            clone.querySelector('.my-copy-btn')?.remove();
+            textToCopy = clone.innerText.trim();
+        } else {
+            // 如果只是个单独的 summary，就复制它自己的文字
+            textToCopy = summaryNode.innerText.replace('📋 复制', '').trim();
+        }
+
+        if (textToCopy) {
+            // 调用浏览器剪贴板 API 进行复制
+            navigator.clipboard.writeText(textToCopy).then(() => {
+                btn.innerHTML = '✅ 已复制';
+                setTimeout(() => { btn.innerHTML = '📋 复制'; }, 2000);
+            }).catch(err => {
+                console.error('复制失败:', err);
+                btn.innerHTML = '❌ 失败';
+                setTimeout(() => { btn.innerHTML = '📋 复制'; }, 2000);
+            });
+        }
+    };
+
+    // 让 summary 变成弹性布局，好把按钮推到右边或者跟在文字后面
+    summaryNode.style.display = 'flex';
+    summaryNode.style.alignItems = 'center';
+    summaryNode.style.justifyContent = 'space-between'; // 如果不想分那么开，可以改成 flex-start
+    
+    summaryNode.appendChild(btn);
+}
